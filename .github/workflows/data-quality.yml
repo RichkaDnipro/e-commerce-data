@@ -1,0 +1,67 @@
+name: data-quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: olist
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/olist
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Cache dataset
+        id: dataset
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: olist-brazilian-ecommerce-v1
+
+      - name: Download dataset
+        if: steps.dataset.outputs.cache-hit != 'true'
+        run: ./scripts/download_data.sh
+
+      - name: Load staging and build core
+        run: python -m dq.load
+
+      - name: Run data quality tests
+        run: pytest -v --junitxml=reports/junit.xml
+
+      - name: Build report
+        if: always()
+        run: python -m dq.report && cat reports/dq_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dq-reports
+          path: reports/
