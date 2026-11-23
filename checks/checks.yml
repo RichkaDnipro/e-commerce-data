@@ -1,0 +1,145 @@
+defaults:
+  severity: error
+  max_ratio: 0
+  schemas: [staging, core]
+
+checks:
+  completeness:
+    - name: delivered_orders_without_delivery_date
+      description: Orders with status `delivered` must have a customer delivery date
+      table: orders
+    - name: delivered_orders_without_approval_date
+      description: Delivered orders should have a payment approval timestamp
+      table: orders
+      severity: warn
+      max_ratio: 0.001
+    - name: products_without_category
+      description: Products should have a category
+      table: products
+      severity: warn
+      max_ratio: 0.02
+    - name: products_without_weight
+      description: Products should have a positive weight (needed for freight)
+      table: products
+      severity: warn
+      max_ratio: 0.001
+    - name: orders_without_payments
+      description: Every order must have at least one payment
+      table: orders
+    - name: fulfilled_orders_without_items
+      description: Invoiced, shipped or delivered orders must have at least one item
+      table: orders
+
+  uniqueness:
+    - name: duplicate_order_ids
+      description: "`order_id` is unique"
+      table: orders
+    - name: duplicate_customer_ids
+      description: "`customer_id` is unique"
+      table: customers
+    - name: duplicate_product_ids
+      description: "`product_id` is unique"
+      table: products
+    - name: duplicate_review_ids
+      description: "`review_id` is unique"
+      table: order_reviews
+    - name: duplicate_order_item_keys
+      description: "`(order_id, order_item_id)` is unique"
+      table: order_items
+    - name: duplicate_geolocation_rows
+      description: Geolocation has no fully duplicated rows
+      table: geolocation
+
+  referential_integrity:
+    - name: order_items_without_order
+      description: Every order item belongs to an existing order
+      table: order_items
+    - name: order_items_without_product
+      description: Every order item references an existing product
+      table: order_items
+    - name: order_items_without_seller
+      description: Every order item references an existing seller
+      table: order_items
+    - name: orders_without_customer
+      description: Every order references an existing customer
+      table: orders
+    - name: payments_without_order
+      description: Every payment belongs to an existing order
+      table: order_payments
+    - name: reviews_without_order
+      description: Every review belongs to an existing order
+      table: order_reviews
+    - name: products_with_untranslated_category
+      description: Every product category has an English translation
+      table: products
+    - name: customers_with_unknown_zip
+      description: Customer zip prefix should exist in geolocation
+      table: customers
+      severity: warn
+      max_ratio: 0.01
+    - name: sellers_with_unknown_zip
+      description: Seller zip prefix should exist in geolocation
+      table: sellers
+      severity: warn
+      max_ratio: 0.01
+
+  validity:
+    - name: non_positive_prices
+      description: Item price is positive and freight is not negative
+      table: order_items
+    - name: review_score_out_of_range
+      description: Review score is between 1 and 5
+      table: order_reviews
+    - name: invalid_payment_type
+      description: Payment type is one of credit_card, boleto, voucher, debit_card
+      table: order_payments
+    - name: invalid_installments
+      description: Payment has at least one installment
+      table: order_payments
+    - name: invalid_order_status
+      description: Order status is from the known list
+      table: orders
+    - name: invalid_zip_or_state
+      description: Zip prefix has 5 digits and state is a valid Brazilian UF
+      table: customers
+    - name: coordinates_outside_brazil
+      description: Geolocation coordinates fall inside Brazil's bounding box
+      table: geolocation
+
+  consistency:
+    - name: carrier_pickup_before_purchase
+      description: Carrier cannot pick up an order before it was purchased
+      table: orders
+    - name: delivered_before_carrier_pickup
+      description: Customer delivery cannot happen before carrier pickup
+      table: orders
+    - name: delivered_before_purchase
+      description: Approval and delivery cannot happen before purchase
+      table: orders
+    - name: delivered_before_approval
+      description: Delivery should not happen before payment approval
+      table: orders
+      severity: warn
+      max_ratio: 0.001
+    - name: delivery_date_on_undelivered_order
+      description: Only delivered orders have a customer delivery date
+      table: orders
+    - name: review_answered_before_creation
+      description: Review answer cannot precede review creation
+      table: order_reviews
+    - name: payment_total_mismatch
+      description: Sum of payments matches sum of item price + freight (±0.01)
+      table: orders
+      severity: warn
+      max_ratio: 0.005
+
+  reconciliation:
+    - name: row_counts
+      description: staging rows = core rows + quarantined rows, per table
+      schemas: [core]
+    - name: payment_value_totals
+      description: Total payment value in staging = core + quarantine
+      schemas: [core]
+    - name: rejects_have_reason
+      description: Every quarantined row has a reason and the original record
+      schemas: [core]
