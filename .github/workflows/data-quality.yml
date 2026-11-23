@@ -48,17 +48,20 @@ jobs:
 
       - name: Download dataset
         if: steps.dataset.outputs.cache-hit != 'true'
-        run: ./scripts/download_data.sh
+        run: bash scripts/download_data.sh
 
       - name: Load staging and build core
+        id: load
         run: python -m dq.load
 
       - name: Run data quality tests
         run: pytest -v --junitxml=reports/junit.xml
 
       - name: Build report
-        if: always()
-        run: python -m dq.report && cat reports/dq_report.md >> "$GITHUB_STEP_SUMMARY"
+        if: always() && steps.load.outcome == 'success'
+        run: |
+          python -m dq.report || true
+          cat reports/dq_report.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
